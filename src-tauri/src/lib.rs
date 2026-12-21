@@ -32,6 +32,8 @@ struct PersistedDesktopConfig {
     shortcut: String,
     shortcut_enabled: bool,
     pinned: bool,
+    #[serde(default)]
+    autostart_initialized: bool,
 }
 
 impl Default for PersistedDesktopConfig {
@@ -40,6 +42,7 @@ impl Default for PersistedDesktopConfig {
             shortcut: DEFAULT_SHORTCUT.to_string(),
             shortcut_enabled: true,
             pinned: false,
+            autostart_initialized: false,
         }
     }
 }
@@ -626,6 +629,14 @@ fn open_dorar_hadith(dorar_id: String) -> Result<(), String> {
     }
 }
 
+fn should_show_popup_on_launch<I, S>(args: I) -> bool
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    !args.into_iter().any(|arg| arg.as_ref() == "--autostart")
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -635,11 +646,18 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
+            Some(vec!["--autostart"]),
         ))
         .setup(|app| {
             let handle = app.handle().clone();
-            let persisted = load_persisted_config(&handle);
+            #[allow(unused_mut)]
+            let mut persisted = load_persisted_config(&handle);
+            #[cfg(not(debug_assertions))]
+            if !persisted.autostart_initialized {
+                let _ = handle.autolaunch().enable();
+                persisted.autostart_initialized = true;
+                save_persisted_config(&handle, &persisted);
+            }
             let initial_shortcut = persisted.shortcut.clone();
             let initial_enabled = persisted.shortcut_enabled;
             let initial_pinned = persisted.pinned;
@@ -775,7 +793,9 @@ pub fn run() {
             tray_builder.build(app)?;
 
             // Show the popup once on launch snapped cleanly to the bottom-right corner
-            show_popup(&handle, true);
+            if should_show_popup_on_launch(std::env::args()) {
+                show_popup(&handle, true);
+            }
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -867,5 +887,20 @@ mod tests {
         assert!(build_dorar_hadith_url("12 3").is_err());
         assert!(build_dorar_hadith_url("https://evil.com").is_err());
         assert!(build_dorar_hadith_url("حديث").is_err());
+    }
+
+    #[test]
+    fn should_show_popup_on_launch_respects_autostart_flag() {
+        assert!(should_show_popup_on_launch(Vec::<&str>::new()));
+        assert!(should_show_popup_on_launch(["athar.exe"]));
+        assert!(!should_show_popup_on_launch(["athar.exe", "--autostart"]));
+    }
+
+    #[test]
+    fn persisted_config_defaults_autostart_initialized_false() {
+        let cfg: PersistedDesktopConfig =
+            serde_json::from_str(r#"{"shortcut":"End","shortcutEnabled":true,"pinned":false}"#)
+                .expect("legacy config should deserialize");
+        assert!(!cfg.autostart_initialized);
     }
 }

@@ -716,7 +716,7 @@ html[data-platform='desktop'] #root {
 
 .desktop-window-frame {
   height: 100dvh;
-  padding: 8px;
+  padding: 0;
   background: transparent;
   box-sizing: border-box;
 }
@@ -730,13 +730,11 @@ html[data-platform='desktop'] #root {
   border-radius: 16px;
   background-color: var(--bg-canvas);
   border: 1px solid var(--border-strong);
-  box-shadow:
-    0 12px 28px rgba(0, 0, 0, 0.28),
-    0 3px 10px rgba(0, 0, 0, 0.16);
+  box-shadow: none;
 }
 
 html[data-platform='desktop'] dialog::backdrop {
-  margin: 8px;
+  margin: 0;
   border-radius: 16px;
 }
 
@@ -804,7 +802,7 @@ html[data-platform='desktop'] .hadith-sheet {
 
 @media (prefers-color-scheme: dark) {
   html[data-platform='desktop']:not([data-theme='light']) .desktop-window-shell {
-    border-color: rgba(241, 238, 231, 0.22);
+    border-color: rgba(241, 238, 231, 0.24);
   }
 
   html[data-platform='desktop']:not([data-theme='light']) .hadith-sheet {
@@ -815,7 +813,7 @@ html[data-platform='desktop'] .hadith-sheet {
 }
 
 html[data-platform='desktop'][data-theme='dark'] .desktop-window-shell {
-  border-color: rgba(241, 238, 231, 0.22);
+  border-color: rgba(241, 238, 231, 0.24);
 }
 
 html[data-platform='desktop'][data-theme='dark'] .hadith-sheet {
